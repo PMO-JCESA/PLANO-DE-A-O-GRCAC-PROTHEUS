@@ -455,15 +455,25 @@ function commit(msg){S.meta.atualizadoEm=nowS();S.meta.atualizadoPor=user();S.me
  fillFilters();render();if(msg)toast(msg);
  if(ART&&!readOnly&&TEMPLATE){setSave('Salvando…','busy');clearTimeout(ptimer);ptimer=setTimeout(async()=>{const doc=buildDoc();try{await ART.publish(doc);setSave('Salvo para todos · '+fdt(S.meta.atualizadoEm))}catch(e){const c=e&&e.code;
   if(c==='conflict')setSave('Outra pessoa salvou antes — atualizando','err');else if(c==='not_granted'||c==='not_writer'){readOnly=true;setSave('Somente leitura — salvo só neste navegador','err');toast('Você não tem permissão de edição: alterações ficaram só neste navegador. Exporte o JSON para enviar ao dono.')}else setSave('Falha ao salvar ('+(c||'erro')+') — cópia local mantida','err')}},700)}
- else{fileDirty=true;setSave(readOnly?'Somente leitura — salvo neste navegador':'Salvo neste navegador · '+fdt(S.meta.atualizadoEm)+' · falta salvar o arquivo',readOnly?'err':'busy')}}
+ else if(FH)fileAuto();
+ else{fileDirty=true;setSave('Salvo neste navegador · '+fdt(S.meta.atualizadoEm)+(LIVE()?'':' · clique em Salvar arquivo para gravar no HTML'),'busy')}}
 function banner(html){$('#banner').innerHTML=html?'<div class="banner"><div class="wrap">'+html+'</div></div>':''}
 
-/* ---------- salvar no arquivo HTML ---------- */
-let FH=null,fileDirty=false;
+/* ---------- salvar no arquivo HTML (automático depois da 1ª escolha) ---------- */
+let FH=null,fileDirty=false,fT=null;const LIVE=()=>!!(window.claude&&window.claude.use);
+const idb=(m,k,v)=>new Promise((ok,no)=>{try{const r=indexedDB.open('jce_sod_fh',1);r.onupgradeneeded=()=>r.result.createObjectStore('h');r.onerror=()=>no(r.error);r.onsuccess=()=>{try{const t=r.result.transaction('h',m==='get'?'readonly':'readwrite'),st=t.objectStore('h'),q=m==='get'?st.get(k):m==='put'?st.put(v,k):st.delete(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)}catch(e){no(e)}}}catch(e){no(e)}});
+async function writeFile(){if(!FH)return false;const doc=buildDoc();if(!doc)return false;
+ try{const w=await FH.createWritable();await w.write(doc);await w.close();fileDirty=false;setSave('Gravado automaticamente em '+FH.name+' · '+fdt(nowS()));return true}
+ catch(e){setSave('Não consegui gravar em '+FH.name+' — clique em Salvar arquivo','err');return false}}
+function fileAuto(){if(!FH)return;fileDirty=true;setSave('Gravando em '+FH.name+'…','busy');clearTimeout(fT);fT=setTimeout(writeFile,600)}
 async function saveHtml(){const doc=buildDoc();if(!doc){toast('Não foi possível montar o arquivo');return}
- if(window.showSaveFilePicker&&!(window.claude&&window.claude.use)){try{if(!FH)FH=await window.showSaveFilePicker({suggestedName:'Plano_SoD_JCE.html',types:[{description:'Página HTML',accept:{'text/html':['.html']}}]});
-  const w=await FH.createWritable();await w.write(doc);await w.close();fileDirty=false;setSave('Salvo no arquivo '+FH.name+' · '+fdt(nowS()));toast('Arquivo salvo: '+FH.name);return}catch(e){if(e&&e.name==='AbortError')return;FH=null}}
+ if(window.showSaveFilePicker&&!LIVE()){try{if(!FH){FH=await window.showSaveFilePicker({suggestedName:'index.html',types:[{description:'Página HTML',accept:{'text/html':['.html']}}]});try{await idb('put','fh',FH)}catch(e){}}
+  if(await writeFile()){$('#saveHtml').textContent='Gravando em '+FH.name;toast('Pronto: daqui em diante tudo é gravado automaticamente em '+FH.name);banner('')}return}catch(e){if(e&&e.name==='AbortError')return;FH=null}}
  await saveFile('Plano_SoD_JCE.html',doc,'text/html');fileDirty=false;setSave('Arquivo baixado com os dados · '+fdt(nowS()))}
+async function restoreFH(){if(LIVE()||!window.showSaveFilePicker)return;try{const h=await idb('get','fh');if(!h)return;let p=await h.queryPermission({mode:'readwrite'});
+ if(p==='granted'){FH=h;$('#saveHtml').textContent='Gravando em '+h.name;setSave('Gravação automática ativa em '+h.name)}
+ else banner('A gravação automática em <b>'+esc(h.name)+'</b> precisa de uma confirmação do navegador. <button class="btn" id="bFH" type="button">Reativar gravação automática</button>');
+ window.__fh=h}catch(e){}}
 
 /* ---------- navegação e render ---------- */
 const VIEWS={visao:rVisao,plano:rPlano,timeline:rTimeline,roadmap:rRoadmap,areas:rAreas,controles:rControles,usuarios:rUsuarios,relatorio:rRelatorio};
@@ -488,7 +498,7 @@ function init(){TEMPLATE=capture();
  document.addEventListener('click',e=>{const t=e.target.closest('[data-id]');if(t&&(t.matches('tr.clk,.tll,.tlt,.chip,.go'))){openEdit(t.dataset.id);return}
   const s=e.target.closest('th[data-s]');if(s){const k=s.dataset.s;SORT=SORT.k===k?{k,d:-SORT.d}:{k,d:1};rPlano();return}
   if(e.target.id==='bRest'){try{S=JSON.parse(localStorage.getItem(LSK));S.meta.versao=(+S.meta.versao||1);banner('');commit('Alterações locais restauradas')}catch(x){}}
-  if(e.target.id==='bIgn')banner('')});
+  if(e.target.id==='bIgn')banner('');if(e.target.id==='bFH'){const h=window.__fh;h.requestPermission({mode:'readwrite'}).then(async r=>{if(r==='granted'){FH=h;banner('');$('#saveHtml').textContent='Gravando em '+h.name;await writeFile();toast('Gravação automática reativada')}}).catch(()=>{})}});
  document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('tr.clk'))openEdit(e.target.dataset.id)});
  document.addEventListener('change',e=>{const t=e.target;if(t.matches('.cst,.cob')){const c=S.controles.find(x=>x.id===t.dataset.id);if(!c)return;const k=t.matches('.cst')?'status':'obs';if(c[k]===t.value)return;c[k]=t.value;commit('Controle '+c.id+' atualizado')}});
  $('#newA').addEventListener('click',()=>openEdit(null));
@@ -506,6 +516,7 @@ function init(){TEMPLATE=capture();
  window.addEventListener('hashchange',route);
  setSave(hasClaude?'Conectando…':'Salvo neste navegador');
  route();
+ restoreFH();
  if(hasClaude){$('#saveHtml').textContent='Baixar cópia';$('#saveHtml').title='As alterações já são gravadas automaticamente nesta página. Este botão só baixa uma cópia em HTML.';window.claude.use('artifact').then(a=>{ART=a;setSave(a?(TEMPLATE?'Alterações salvas para todos':'Edição local'):'Edição salva só neste navegador',a&&TEMPLATE?'':'')}).catch(()=>setSave('Edição salva só neste navegador'));
   window.claude.use('downloads').then(d=>{DL=d}).catch(()=>{})}}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
