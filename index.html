@@ -184,7 +184,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 </svg>
 <div class="ttl"><h1>Plano de Ação — Segregação de Funções no Protheus</h1>
 <p id="sub">Consolidação dos planos SoD por área · base Auditoria de Acessos 02/12/2026</p></div>
-<div class="who"><label for="uname">Editando como</label><input id="uname" placeholder="Seu nome" autocomplete="name"><span class="sv" id="sv"><i></i><span id="svt">Carregando…</span></span><button class="btn pri" id="saveHtml" type="button" title="Grava todas as informações dentro do arquivo HTML (Ctrl+S)">Salvar arquivo</button></div>
+<div class="who"><label for="uname">Editando como</label><input id="uname" placeholder="Seu nome" autocomplete="name"><span class="sv" id="sv"><i></i><span id="svt">Carregando…</span></span></div>
 </div></header>
 <nav class="tabs" aria-label="Seções"><div class="wrap">
 <a href="#visao">Visão geral</a><a href="#plano">Plano de ação</a><a href="#timeline">Timeline</a><a href="#roadmap">Road map</a><a href="#areas">Áreas e justificativas</a><a href="#controles">Controles compensatórios</a><a href="#usuarios">Usuários</a><a href="#relatorio">Relatórios</a>
@@ -456,7 +456,7 @@ function commit(msg){S.meta.atualizadoEm=nowS();S.meta.atualizadoPor=user();S.me
  if(ART&&!readOnly&&TEMPLATE){setSave('Salvando…','busy');clearTimeout(ptimer);ptimer=setTimeout(async()=>{const doc=buildDoc();try{await ART.publish(doc);setSave('Salvo para todos · '+fdt(S.meta.atualizadoEm))}catch(e){const c=e&&e.code;
   if(c==='conflict')setSave('Outra pessoa salvou antes — atualizando','err');else if(c==='not_granted'||c==='not_writer'){readOnly=true;setSave('Somente leitura — salvo só neste navegador','err');toast('Você não tem permissão de edição: alterações ficaram só neste navegador. Exporte o JSON para enviar ao dono.')}else setSave('Falha ao salvar ('+(c||'erro')+') — cópia local mantida','err')}},700)}
  else if(FH)fileAuto();
- else{fileDirty=true;setSave('Salvo neste navegador · '+fdt(S.meta.atualizadoEm)+(LIVE()?'':' · clique em Salvar arquivo para gravar no HTML'),'busy')}}
+ else{fileDirty=true;setSave('Salvo neste navegador · '+fdt(S.meta.atualizadoEm),'busy')}}
 function banner(html){$('#banner').innerHTML=html?'<div class="banner"><div class="wrap">'+html+'</div></div>':''}
 
 /* ---------- salvar no arquivo HTML (automático depois da 1ª escolha) ---------- */
@@ -488,7 +488,7 @@ function init(){TEMPLATE=capture();
  try{const u=localStorage.getItem(LSU);if(u)$('#uname').value=u}catch(e){}
  const hasClaude=!!(window.claude&&typeof window.claude.use==='function');
  try{const raw=localStorage.getItem(LSK);if(raw){const L=JSON.parse(raw);if(L&&Array.isArray(L.acoes)&&(+L.meta?.versao||0)>(+S.meta.versao||0)){
-  if(!hasClaude){S=L;fileDirty=true;banner('Recuperadas as alterações gravadas neste navegador em '+esc(fdt(L.meta.atualizadoEm))+'. Clique em <b>Salvar arquivo</b> para gravá-las no HTML.')}
+  if(!hasClaude){S=L}
   else banner('Há alterações salvas só neste navegador ('+esc(fdt(L.meta.atualizadoEm))+') mais recentes que a versão compartilhada. <button class="btn" id="bRest" type="button">Restaurar e salvar para todos</button> <button class="btn" id="bIgn" type="button">Ignorar</button>')}}}catch(e){}
  fillFilters();
  const bind=(id,k,ev)=>$(id).addEventListener(ev||'change',e=>{F[k]=e.target.type==='checkbox'?e.target.checked:e.target.value;render()});
@@ -508,16 +508,16 @@ function init(){TEMPLATE=capture();
  $('#rHtml').addEventListener('click',()=>{const full=$('#rTipo').value==='full';saveFile('Relatorio_Plano_SoD_'+iso(new Date())+'.html','<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Relatório Plano de Ação SoD — JCE SA</title><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Inter+Tight:wght@700;800&display=swap" rel="stylesheet"><style>body{margin:0;padding:24px;background:#fff}@media print{body{padding:0}}</style></head><body>'+repHTML(full)+'</body></html>','text/html')});
  $('#rCsv').addEventListener('click',()=>saveFile('Plano_SoD_acoes_'+iso(new Date())+'.csv',repCSV(),'text/csv'));
  $('#rPrint').addEventListener('click',()=>{try{window.print()}catch(e){}setTimeout(()=>toast('Se a impressão não abrir aqui, use “Baixar relatório” e imprima pelo navegador'),400)});
- $('#saveHtml').addEventListener('click',saveHtml);
- document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();saveHtml()}});
+ 
+ 
  window.addEventListener('beforeunload',e=>{if(fileDirty&&!(window.claude&&window.claude.use)){e.preventDefault();e.returnValue=''}});
  $('#xJson').addEventListener('click',()=>saveFile('Plano_SoD_dados_'+iso(new Date())+'.json',JSON.stringify(S,null,1),'application/json'));
  $('#iJson').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d||!Array.isArray(d.acoes)||!Array.isArray(d.areas))throw 0;S=d;commit('Dados importados de '+f.name)}catch(x){toast('Arquivo inválido: não é um export deste painel')}e.target.value=''});
  window.addEventListener('hashchange',route);
  setSave(hasClaude?'Conectando…':'Salvo neste navegador');
  route();
- restoreFH();
- if(hasClaude){$('#saveHtml').textContent='Baixar cópia';$('#saveHtml').title='As alterações já são gravadas automaticamente nesta página. Este botão só baixa uma cópia em HTML.';window.claude.use('artifact').then(a=>{ART=a;setSave(a?(TEMPLATE?'Alterações salvas para todos':'Edição local'):'Edição salva só neste navegador',a&&TEMPLATE?'':'')}).catch(()=>setSave('Edição salva só neste navegador'));
+
+ if(hasClaude){window.claude.use('artifact').then(a=>{ART=a;setSave(a?(TEMPLATE?'Alterações salvas para todos':'Edição local'):'Edição salva só neste navegador',a&&TEMPLATE?'':'')}).catch(()=>setSave('Edição salva só neste navegador'));
   window.claude.use('downloads').then(d=>{DL=d}).catch(()=>{})}}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
