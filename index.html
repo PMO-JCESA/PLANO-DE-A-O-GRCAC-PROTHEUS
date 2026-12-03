@@ -506,7 +506,7 @@ function init(){TEMPLATE=capture();
  window.addEventListener('hashchange',route);
  setSave(hasClaude?'Conectando…':'Salvo neste navegador');
  route();
- if(hasClaude){window.claude.use('artifact').then(a=>{ART=a;setSave(a?(TEMPLATE?'Alterações salvas para todos':'Edição local'):'Edição salva só neste navegador',a&&TEMPLATE?'':'')}).catch(()=>setSave('Edição salva só neste navegador'));
+ if(hasClaude){$('#saveHtml').textContent='Baixar cópia';$('#saveHtml').title='As alterações já são gravadas automaticamente nesta página. Este botão só baixa uma cópia em HTML.';window.claude.use('artifact').then(a=>{ART=a;setSave(a?(TEMPLATE?'Alterações salvas para todos':'Edição local'):'Edição salva só neste navegador',a&&TEMPLATE?'':'')}).catch(()=>setSave('Edição salva só neste navegador'));
   window.claude.use('downloads').then(d=>{DL=d}).catch(()=>{})}}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
